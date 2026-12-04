@@ -1,0 +1,114 @@
+DuoHdrTray — 已知边界 / 未验收 / 排错备忘
+更新：2026-11-28
+机器：ASUS ROG Zephyrus Duo GX651AX（SDC422C 上下屏 + 可选 LG 外接）
+
+========================================================================
+1. 已机上核实（可当基线）
+========================================================================
+
+[插电重启 · UpperOn]
+- 上屏启动时常被拉成 SDR，程序 SET 回 HDR（tech=INTERNAL 0x80000000）。
+- 下屏稍后以 tech=0xA（DP_EXTERNAL）出现时，常带 HDR=1，程序压回 SDR。
+- 下屏缺席只记 lower=absent，不报错。
+
+[电池 · AC=0 · 只读 type15]
+- 上屏：value≈0x79 limited=1 hdrUser=1 activeColorMode=0（偏好仍开，输出 SDR）。
+- 下屏：value≈0x59 limited=1 hdrUser=0 activeColorMode=0。
+- LG：同样 limited=1。结论：本机电池策略不只卡内置屏。
+- 证据快照：probe-battery-lower.txt
+- 现行逻辑：want=1 且 limited 且实际非 HDR → policy-skip，不写 SET。
+
+[识别]
+- 身份：monitorDevicePath 含 #SDC422C#
+- 上：outputTechnology INTERNAL 或 DP_EMBEDDED(11)
+- 下：白名单 DP_EXTERNAL(10)；唯一非上屏 SDC 可 fallback 并打 WARN
+- 上/下候选各自必须 ≤1，否则整次不动（ambiguous）
+
+[读写口径]
+- 读：GET_ADVANCED_COLOR_INFO_2（type15）的 highDynamicRangeUserEnabled 做「要不要写」
+- 实际观感：看 activeColorMode（2=HDR）
+- 写：只 SET_HDR_STATE（type16）；不用旧 SET_ADVANCED_COLOR_STATE
+- 比较用户位，不用实际态去驱动循环写（电池下用户位可为 1、画面仍 SDR）
+
+========================================================================
+2. 仍未完整验收（出问题先怀疑这里）
+========================================================================
+
+- 插回电后：菜单解灰是否及时；StatusChange → 清 session-reject → 强制 Apply
+- 睡眠 / 休眠 / Modern Standby 恢复（Resume 事件是否总触发）
+- FLAP（单屏 60s 内 3 次写入）触发后，靠「再点当前已选模式」是否恢复自动
+- 切换 GPU / 独显直连等后，是否仍能一上一下；认不出应 ambiguous 整次不动
+- 重启 explorer 后托盘图标是否回来（Win11 可能在溢出区）
+- 电池冷启动整段（托盘自启 + 首次 Apply 日志带 AC=0 / policy-skip）
+- Smart App Control 若从评估改为强制：未签名 exe 可能被拦
+
+========================================================================
+3. 设计上消不掉的别扭（不是「没写代码」）
+========================================================================
+
+[共用 MonitorDataStore]
+- 键：HKLM\...\MonitorDataStore\SDC422C0_00_07E9_35（上下屏共用身份）
+- 写下屏 SDR 可能把该键打成 0，导致下次开机上屏按 SDR 起来。
+- 后果：「上开」每次开机常固定两次纠正写（上拉 1、下压 0），可能黑闪。
+- 不要靠改这条注册表表达「上开下关」。
+
+[签名不变的手动/第三方改 HDR]
+- 自动路径只在：启动、12s 复查、面板签名变化、插拔电/Resume 强制 Apply。
+- 系统设置或 Win+Alt+B 改 HDR 且签名不变 → 不会立刻改回。
+- 排错：让用户再点一次当前已勾选模式（等于手动重应用；已选模式永不置灰）。
+
+[口味 A 单向门]
+- 电池下未选中的「上开/下开/双开」Disabled。
+- 若用户在电池下改成「双关」，插电前不能再点回「上开」（灰）。
+- 插电后应解灰；若未解灰，查 AC StatusChange 是否进日志。
+
+========================================================================
+4. 排错时先看什么
+========================================================================
+
+路径
+- 程序/配置/日志：%LocalAppData%\DuoHdrTray\
+  DuoHdrTray.exe  config.ini  guard.log  guard.log.1
+- 源码：本仓库根目录
+- 开机：%AppData%\Microsoft\Windows\Start Menu\Programs\Startup\DuoHdrTray.lnk
+- 卸载：uninstall.ps1（停进程、删 Startup、删目录）
+
+config.ini
+- Mode=UpperOn|LowerOn|BothOn|BothOff
+- AutoApply=0|1
+
+guard.log 关键词
+- AC=0 / AC=1          电源
+- policy-skip          策略挡开 HDR，故意不写
+- session-reject       写后用户位仍达不到，本电源会话抑制自动重试
+- FLAP                 单屏写入过频，自动暂停该屏
+- ambiguous            识别到多个上或多个下，整次不动
+- lower=absent         下屏未在活动路径
+- forced apply         插拔电/Resume 后的强制应用
+- display event ignored (signature unchanged)  拓扑没变，跳过
+
+临时只读探测（不写 HDR）
+- 仓库里不带探测工具；需要时按 HdrController 的读取逻辑（GET_ADVANCED_COLOR_INFO_2）另写一个只 GET 不 SET 的小程序
+- 探测前务必先确认 ACLineStatus（插电/电池读数不同）
+
+进程
+- 任务管理器 DuoHdrTray，空闲约 20–30MB；应为用户会话，非服务。
+
+========================================================================
+5. 明确不做（避免排错时走回头路）
+========================================================================
+
+- 不改 Splendid / ASUSOptimization / EDID / CRU
+- 不写 MonitorDataStore 当「上开下关」开关
+- 不用「所有非 INTERNAL 都关」（会误伤外接）
+- 不靠试探 SET 决定菜单置灰（会闪屏并污染共用持久化键）
+- 不为电池单独存第二套 Mode（保持勾选，策略下跳过写 1）
+
+========================================================================
+6. 相关对话结论索引（供失忆后对齐）
+========================================================================
+
+- ScreenXpert 下屏亮度：下屏 HDR 开则滑块不可用；关 HDR 后可调。
+- Claude 审核：Go with changes；识别用 outputTechnology 而非路径字符串 INTERNAL。
+- 自启用 Startup 快捷方式，不用 schtasks ONLOGON（电池/提权/72h 时限）。
+- 托盘口味 A：不可用的未选中模式置灰；已选中永不置灰。

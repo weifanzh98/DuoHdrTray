@@ -1,0 +1,4 @@
+﻿# battery+lower 2026-11-28 21:49:26 AC=0
+UPPER value=0x79 limited=1 hdrUser=1 activeColorMode=0
+LOWER value=0x59 limited=1 hdrUser=0 activeColorMode=0 tech=0xA
+EXT   value=0x59 limited=1 hdrUser=0 activeColorMode=0
