@@ -38,7 +38,7 @@ DuoHdrTray re-applies the HDR combination you picked at logon and whenever the s
 
 ## Requirements
 
-- Windows 11 24H2 or later (the HDR API used here was added in 24H2).
+- Windows 11. Tested on build 26300. The display-config device-info types it uses, 15 and 16 (`GET_ADVANCED_COLOR_INFO_2` / `SET_HDR_STATE`), are not available on older Windows versions; they probably arrived with 24H2 (build 26100), but Microsoft's documentation doesn't state a minimum version, so this is unconfirmed.
 - .NET Framework 4.8 (included with Windows 11). The build uses the `csc.exe` that ships with it; no Visual Studio or SDK needed.
 
 ## Build
@@ -104,7 +104,7 @@ MIT, see [LICENSE](LICENSE).
 - 只动两块内置屏，外接显示器不碰；只用系统公开的显示配置接口，不改注册表、EDID 或厂商软件。
 - 单个小 exe，不装服务，不需要管理员权限；空闲时 CPU 约为 0，内存约 30 MB。
 
-**系统要求**：Windows 11 24H2 及以上；.NET Framework 4.8（Windows 11 自带）。
+**系统要求**：Windows 11，在 build 26300 上测试过。用到的 CCD 类型 15 / 16（`GET_ADVANCED_COLOR_INFO_2` / `SET_HDR_STATE`）在较旧的版本上没有，大概是 24H2（build 26100）起才有，微软文档没写最低版本，未经官方确认。另需 .NET Framework 4.8（Windows 11 自带）。
 
 **构建 / 安装 / 卸载**：`build.bat` 构建到 `bin\`；`install.ps1` 构建并装到 `%LOCALAPPDATA%\DuoHdrTray\`，在「启动」文件夹放快捷方式并启动；`uninstall.ps1` 停止程序、删除快捷方式和安装目录（含配置和日志）。
 
