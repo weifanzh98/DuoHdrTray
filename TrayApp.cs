@@ -14,6 +14,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _miStatus;
     private readonly System.Windows.Forms.Timer _debounce;
     private readonly System.Windows.Forms.Timer _recheck;
+    private readonly System.Windows.Forms.Timer _displayOnCheck;
+    private readonly DisplayStateWindow _displayState;
     private AppConfig _cfg;
     private string _lastSignature;
     private bool _lastAcOnline;
@@ -63,6 +65,12 @@ internal sealed class TrayApp : ApplicationContext
         _recheck = new System.Windows.Forms.Timer();
         _recheck.Interval = 12000;
         _recheck.Tick += RecheckOnTick;
+
+        // Modern Standby wake usually sends no Resume; re-check when the console display turns back on.
+        _displayOnCheck = new System.Windows.Forms.Timer();
+        _displayOnCheck.Interval = 2500;
+        _displayOnCheck.Tick += DisplayOnCheckOnTick;
+        _displayState = new DisplayStateWindow(DisplayStateOnTurnedOn);
 
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += SystemEventsOnDisplaySettingsChanged;
         Microsoft.Win32.SystemEvents.PowerModeChanged += SystemEventsOnPowerModeChanged;
@@ -263,6 +271,24 @@ internal sealed class TrayApp : ApplicationContext
         ApplyNow(true, false);
     }
 
+    private void DisplayStateOnTurnedOn()
+    {
+        if (!_cfg.AutoApply)
+            return;
+        _displayOnCheck.Stop();
+        _displayOnCheck.Start();
+    }
+
+    private void DisplayOnCheckOnTick(object sender, EventArgs e)
+    {
+        _displayOnCheck.Stop();
+        if (!_cfg.AutoApply)
+            return;
+        // Normal automatic apply: reads only when state already matches; FLAP / session-reject still apply.
+        Logger.Info("display-on check");
+        ApplyNow(true, false);
+    }
+
     private void ExitOnClick(object sender, EventArgs e)
     {
         Shutdown();
@@ -278,6 +304,8 @@ internal sealed class TrayApp : ApplicationContext
         catch { }
         _debounce.Stop();
         _recheck.Stop();
+        _displayOnCheck.Stop();
+        _displayState.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();

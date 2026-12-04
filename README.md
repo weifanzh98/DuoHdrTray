@@ -20,7 +20,7 @@ DuoHdrTray re-applies the HDR combination you picked at logon and whenever the s
 ## Features
 
 - Four modes in the tray menu: **Upper on** (upper HDR / lower SDR), **Lower on**, **Both on**, **Both off**. Clicking a mode applies it immediately; clicking the current mode again re-applies it.
-- **Auto apply** toggle: applies the mode at startup (plus one re-check 12 s later), when the set of screens changes, after plugging/unplugging AC, and after resume. No polling.
+- **Auto apply** toggle: applies the mode at startup (plus one re-check 12 s later), when the set of screens changes, after plugging/unplugging AC, after resume from hibernate, and when the screens turn back on (waking from Modern Standby sends no resume event, and Windows tends to re-enable HDR on the lower screen then). No polling.
 - Battery-aware: on battery Windows marks HDR as *limited by policy*. The app then skips the write instead of fighting the policy, and greys out modes that can't take effect right now (the selected mode is never greyed out).
 - Flap protection: if one screen needs 3 writes within 60 s, automatic apply pauses for that screen. Picking a mode in the menu resumes it.
 - Only touches the two built-in panels. External monitors are never changed.
@@ -76,11 +76,11 @@ Log: `%LOCALAPPDATA%\DuoHdrTray\guard.log` (rotates at 256 KB to `guard.log.1`).
 
 ## Known issues
 
-See [KNOWN-ISSUES.txt](KNOWN-ISSUES.txt) (in Chinese): verified behaviour, what is not yet tested (sleep/hibernate resume, GPU mode switching, Explorer restart, etc.), quirks that can't be fixed in code, and log keywords for troubleshooting. Highlights:
+See [KNOWN-ISSUES.txt](KNOWN-ISSUES.txt) (in Chinese): verified behaviour, what is not yet tested (GPU mode switching, Explorer restart, etc.), quirks that can't be fixed in code, and log keywords for troubleshooting. Highlights:
 
 - In **Upper on** mode the screens may flicker twice at boot: Windows saves one HDR record for both panels, so the app has to correct both screens every boot.
 - If you change HDR in Windows Settings (or Win+Alt+B) and the set of screens doesn't change, the app won't immediately undo it. Click the current mode to re-apply.
-- The exe is unsigned; Smart App Control in enforced mode may block it.
+- The exe is unsigned; Smart App Control in enforced mode can block it at logon (this has happened).
 
 `probe-battery-lower.txt` is a raw read-only snapshot of the HDR flags of all three screens on battery, kept as evidence for the battery-policy logic.
 
@@ -98,7 +98,7 @@ MIT, see [LICENSE](LICENSE).
 
 **功能**
 - 托盘菜单四个模式：上开（上 HDR / 下 SDR）、下开、双开、双关。点了立即生效，再点一次当前模式就是重新应用。
-- 「自动应用」：启动时应用一次，12 秒后再复查一次；屏幕组合变化、插拔电源、睡眠恢复后也会应用。不轮询。
+- 「自动应用」：启动时应用一次，12 秒后再复查一次；屏幕组合变化、插拔电源、休眠恢复、屏幕熄灭后重新点亮时也会检查（从 Modern Standby 唤醒系统不发恢复通知，而 Windows 这时常把下屏 HDR 打开）。不轮询。
 - 电池下系统会把 HDR 标成「受策略限制」，这时程序不硬写，并把暂时无法生效的未选中模式置灰（已选中的模式永不置灰）。
 - 同一块屏 60 秒内写入 3 次就暂停该屏的自动应用，手动点一次模式恢复。
 - 只动两块内置屏，外接显示器不碰；只用系统公开的显示配置接口，不改注册表、EDID 或厂商软件。

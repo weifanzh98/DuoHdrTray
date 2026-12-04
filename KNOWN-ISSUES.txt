@@ -27,6 +27,15 @@ DuoHdrTray — 已知边界 / 未验收 / 排错备忘
 - 2026-12-01 一例：插回电时上屏用户位已是 0，强制 Apply 写回 1（after=1）。
 - 菜单解灰是界面行为，日志看不到，仍在第 2 节未验收。
 
+[待机恢复 · 熄屏后点亮]
+- 普通 Modern Standby 退出不发 Resume（PBT_APMRESUME*），只有经 Sx 的休眠恢复才有：
+  11-28 到 12-03 系统退出待机 51 次，程序收到 Resume 2 次（都是睡了几小时后的休眠恢复）。
+- 待机唤醒时 Windows 会把下屏用户位重新打开，但签名不变，旧版本只记 display event ignored、不纠正。
+- 2026-12-04 起监听 GUID_CONSOLE_DISPLAY_STATE：屏幕从熄灭到点亮约 2.5s 后做一次普通自动 Apply
+  （日志 display-on check）；状态对就只读不写，FLAP / session-reject 照常生效。
+- 实测 2026-12-04 03:03：发 SC_MONITORPOWER 关屏 → 系统进 Modern Standby → 03:04:57 唤醒 →
+  03:05:00 display-on check → 下屏 user:1 被压回 0（after=0），上屏 noop；随后 display event ignored。
+
 [识别]
 - 身份：monitorDevicePath 含 #SDC422C#
 - 上：outputTechnology INTERNAL 或 DP_EMBEDDED(11)
@@ -44,15 +53,23 @@ DuoHdrTray — 已知边界 / 未验收 / 排错备忘
 ========================================================================
 
 - 插回电后：菜单解灰是否及时（强制 Apply 那一半已核实，见第 1 节）
-- 睡眠 / 休眠 / Modern Standby 恢复（Resume 事件是否总触发）
+- 休眠恢复（Resume 强制 Apply）只见过 2 例；display-on check 只实测过一次手动关屏
 - FLAP（单屏 60s 内 3 次写入）触发后，靠「再点当前已选模式」是否恢复自动
 - 切换 GPU / 独显直连等后，是否仍能一上一下；认不出应 ambiguous 整次不动
 - 重启 explorer 后托盘图标是否回来（Win11 可能在溢出区）
-- Smart App Control 若从评估改为强制：未签名 exe 可能被拦
 
 ========================================================================
 3. 设计上消不掉的别扭（不是「没写代码」）
 ========================================================================
+
+[未签名 exe 与 Smart App Control]
+- exe 没有签名。SAC 处于强制模式时会被拦：2026-12-02 10:17 开机，explorer 拉起 DuoHdrTray.exe
+  被拦（CodeIntegrity/Operational 事件 3033 + 3077，策略 VerifiedAndReputableDesktop），
+  当次开机托盘没起来，guard.log 里也没有任何记录。
+- 当时 SAC 在 12-01 22:24 由评估转为强制；12-01 22:38 开机同样是强制却没被拦，原因未明
+  （推测与云端信誉查询有关）。12-02 12:57 起 SAC 已关闭（VerifiedAndReputablePolicyState=0）。
+- 排错：开机后托盘没起来、guard.log 没有 start 行 → 先查 CodeIntegrity/Operational 有没有
+  DuoHdrTray.exe 的 3077。
 
 [共用 MonitorDataStore]
 - 键：HKLM\...\MonitorDataStore\SDC422C0_00_07E9_35（上下屏共用身份）
@@ -61,7 +78,7 @@ DuoHdrTray — 已知边界 / 未验收 / 排错备忘
 - 不要靠改这条注册表表达「上开下关」。
 
 [签名不变的手动/第三方改 HDR]
-- 自动路径只在：启动、12s 复查、面板签名变化、插拔电/Resume 强制 Apply。
+- 自动路径只在：启动、12s 复查、面板签名变化、插拔电/Resume 强制 Apply、熄屏后点亮。
 - 系统设置或 Win+Alt+B 改 HDR 且签名不变 → 不会立刻改回。
 - 排错：让用户再点一次当前已勾选模式（等于手动重应用；已选模式永不置灰）。
 
@@ -93,6 +110,7 @@ guard.log 关键词
 - ambiguous            识别到多个上或多个下，整次不动
 - lower=absent         下屏未在活动路径
 - forced apply         插拔电/Resume 后的强制应用
+- display-on check     熄屏后重新点亮，做一次普通自动 Apply
 - display event ignored (signature unchanged)  拓扑没变，跳过
 
 临时只读探测（不写 HDR）
