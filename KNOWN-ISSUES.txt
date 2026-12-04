@@ -1,5 +1,5 @@
 DuoHdrTray — 已知边界 / 未验收 / 排错备忘
-更新：2026-11-28
+更新：2026-12-04
 机器：ASUS ROG Zephyrus Duo GX651AX（SDC422C 上下屏 + 可选 LG 外接）
 
 ========================================================================
@@ -18,6 +18,15 @@ DuoHdrTray — 已知边界 / 未验收 / 排错备忘
 - 证据快照：probe-battery-lower.txt
 - 现行逻辑：want=1 且 limited 且实际非 HDR → policy-skip，不写 SET。
 
+[电池冷启动]
+- 2026-11-30、12-01 两次用电池开机：托盘在开机后约 35–55 秒由 Startup 快捷方式拉起，
+  首次 Apply 日志带 AC=0、upper policy-skip，未写 SET。
+
+[插回电 · AC 0→1]
+- 日志出现 AC change 0 -> 1 → power/resume forced apply → forced apply done。
+- 2026-12-01 一例：插回电时上屏用户位已是 0，强制 Apply 写回 1（after=1）。
+- 菜单解灰是界面行为，日志看不到，仍在第 2 节未验收。
+
 [识别]
 - 身份：monitorDevicePath 含 #SDC422C#
 - 上：outputTechnology INTERNAL 或 DP_EMBEDDED(11)
@@ -34,12 +43,11 @@ DuoHdrTray — 已知边界 / 未验收 / 排错备忘
 2. 仍未完整验收（出问题先怀疑这里）
 ========================================================================
 
-- 插回电后：菜单解灰是否及时；StatusChange → 清 session-reject → 强制 Apply
+- 插回电后：菜单解灰是否及时（强制 Apply 那一半已核实，见第 1 节）
 - 睡眠 / 休眠 / Modern Standby 恢复（Resume 事件是否总触发）
 - FLAP（单屏 60s 内 3 次写入）触发后，靠「再点当前已选模式」是否恢复自动
 - 切换 GPU / 独显直连等后，是否仍能一上一下；认不出应 ambiguous 整次不动
 - 重启 explorer 后托盘图标是否回来（Win11 可能在溢出区）
-- 电池冷启动整段（托盘自启 + 首次 Apply 日志带 AC=0 / policy-skip）
 - Smart App Control 若从评估改为强制：未签名 exe 可能被拦
 
 ========================================================================
